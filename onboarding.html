@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>VST AI</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #04050e;
+    --txt: #ffffff;
+    --mut: #99a1bd;
+    --dim: #565d78;
+    --glass: rgba(20, 22, 46, .55);
+    --edge: rgba(150, 130, 255, .18);
+    --neon: linear-gradient(90deg, #2f6bff, #8a3dff 55%, #c93eff);
+    --grad-txt: linear-gradient(92deg, #4f8bff, #9b5cff 55%, #d24dff);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--bg); }
+  body {
+    font-family: Manrope, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--txt);
+    overflow: hidden;
+    overscroll-behavior: none;
+    position: fixed; inset: 0;
+    user-select: none; -webkit-user-select: none;
+  }
+
+  .app { position: absolute; inset: 0; overflow: hidden; }
+
+  /* ---------- фон ---------- */
+  .aurora { position: absolute; inset: -22%; z-index: 0; filter: blur(52px); pointer-events: none; }
+  .b1, .b2, .b3 { position: absolute; border-radius: 50%; }
+  .b1 { width: 78vmax; height: 24vmax; left: -30%; top: 0;
+    background: radial-gradient(closest-side, rgba(58, 88, 255, .5), transparent 70%);
+    transform: rotate(-26deg); animation: drift1 24s ease-in-out infinite alternate; }
+  .b2 { width: 80vmax; height: 26vmax; right: -32%; bottom: -4%;
+    background: radial-gradient(closest-side, rgba(110, 46, 255, .48), transparent 70%);
+    transform: rotate(-26deg); animation: drift2 28s ease-in-out infinite alternate; }
+  .b3 { width: 34vmax; height: 16vmax; left: 18%; top: 34%;
+    background: radial-gradient(closest-side, rgba(216, 62, 255, .22), transparent 70%);
+    animation: drift3 20s ease-in-out infinite alternate; }
+  @keyframes drift1 { to { transform: rotate(-20deg) translate(7%, 12%) scale(1.06); } }
+  @keyframes drift2 { to { transform: rotate(-30deg) translate(-8%, -9%) scale(1.04); } }
+  @keyframes drift3 { to { transform: translate(10%, -12%) scale(1.15); } }
+  .shade { position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background: radial-gradient(130% 95% at 50% 38%, transparent 38%, rgba(3, 4, 12, .78) 100%); }
+
+  /* ---------- шапка ---------- */
+  .hdr { position: absolute; top: 0; left: 0; right: 0; z-index: 6; text-align: center;
+    padding-top: max(22px, env(safe-area-inset-top) + 10px); pointer-events: none; }
+  .counter { font-size: 15px; color: var(--dim); letter-spacing: .4px; }
+  .counter b { color: #fff; font-weight: 800; font-size: 17px; }
+  .bars { display: flex; justify-content: center; gap: 14px; margin-top: 14px; }
+  .bar { width: 44px; height: 6px; border-radius: 3px; background: #22253a;
+    position: relative; overflow: visible; pointer-events: auto; cursor: pointer; }
+  .bar .fill { position: absolute; inset: 0; width: 0; border-radius: 3px;
+    background: linear-gradient(90deg, #eae6ff, #b478ff); }
+  .bar.on .fill { box-shadow: 0 0 12px rgba(180, 120, 255, .8), 0 0 22px rgba(130, 80, 255, .5); }
+
+  /* ---------- слайды ---------- */
+  .track { position: relative; z-index: 2; display: flex; height: 100%;
+    transition: transform .45s cubic-bezier(.22, .9, .24, 1); touch-action: pan-y; }
+  .slide { min-width: 100%; height: 100%; display: flex; flex-direction: column;
+    padding: max(120px, calc(env(safe-area-inset-top) + 108px)) 24px
+             calc(24px + env(safe-area-inset-bottom)); }
+  .rise { opacity: 0; }
+  .slide.active .rise { animation: rise .55s cubic-bezier(.2, .8, .2, 1) both; }
+  .slide.active .rise:nth-of-type(2), .slide.active .d1 { animation-delay: .08s; }
+  .slide.active .d2 { animation-delay: .16s; }
+  .slide.active .d3 { animation-delay: .24s; }
+  .slide.active .d4 { animation-delay: .32s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+  .title { font-size: clamp(26px, 7.4vw, 34px); line-height: 1.18; font-weight: 800;
+    letter-spacing: -.4px; max-width: 34ch; }
+  .g { background: var(--grad-txt); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { margin-top: 14px; font-size: 15px; line-height: 1.58; color: var(--mut); max-width: 40ch; }
+
+  .neon { border: 1px solid transparent;
+    background:
+      linear-gradient(rgba(10, 8, 26, .82), rgba(10, 8, 26, .82)) padding-box,
+      var(--neon) border-box; }
+  .neon2 { border: 1px solid transparent;
+    background:
+      linear-gradient(rgba(12, 9, 30, .8), rgba(12, 9, 30, .8)) padding-box,
+      linear-gradient(90deg, #2f6bff, #a53dff 60%, #e14dff) border-box;
+    box-shadow: 0 0 18px rgba(140, 80, 255, .4), inset 0 0 14px rgba(120, 60, 255, .14); }
+
+  /* ---------- слайд 1: чипы ---------- */
+  .chips { margin-top: 34px; display: flex; flex-direction: column; gap: 13px; }
+  .chip { display: flex; align-items: center; gap: 14px; padding: 15px 20px;
+    border-radius: 999px; background: rgba(22, 24, 48, .5); border: 1px solid var(--edge);
+    font-size: 16px; font-weight: 600; color: #eef0ff; }
+  .chip svg { width: 22px; height: 22px; color: #b9a6ff; flex: none; }
+  .chip.hot { border: 1px solid transparent;
+    background: linear-gradient(rgba(16, 8, 34, .85), rgba(16, 8, 34, .85)) padding-box,
+      linear-gradient(90deg, #2f6bff, #7a3dff 45%, #b13eff) border-box;
+    box-shadow: 0 0 20px rgba(150, 80, 255, .45), inset 0 0 16px rgba(130, 70, 255, .18); }
+
+  /* ---------- слайд 2: поиск ---------- */
+  .search { margin-top: 40px; display: flex; align-items: center; gap: 14px;
+    height: 58px; padding: 0 22px; border-radius: 999px; font-size: 16px; color: #eef0ff; }
+  .search svg { width: 22px; height: 22px; color: #aeb6d8; flex: none; }
+  .loader { margin-top: 34px; display: flex; align-items: center; justify-content: center; gap: 16px; }
+  .spin { width: 36px; height: 36px; border-radius: 50%; flex: none;
+    border: 3px solid rgba(122, 92, 255, .22); border-top-color: #8a5cff;
+    animation: rot 1s linear infinite; }
+  @keyframes rot { to { transform: rotate(360deg); } }
+  .vline { width: 1px; height: 30px; background: rgba(255, 255, 255, .16); }
+  .find { font-size: 17px; color: #d6d9ec; }
+  .dots span { display: inline-block; animation: blink 1.2s infinite; }
+  .dots span:nth-child(2) { animation-delay: .2s; }
+  .dots span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
+
+  /* ---------- слайд 3: коллекция ---------- */
+  .cols { margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+  .panel { background: var(--glass); border: 1px solid var(--edge); border-radius: 18px;
+    padding: 10px; display: flex; flex-direction: column; gap: 7px; }
+  .ph { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 12px;
+    font-size: 13.5px; font-weight: 700; }
+  .ph .ic { width: 16px; height: 16px; flex: none; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 999px;
+    background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .07);
+    font-size: 11.5px; font-weight: 600; color: #dcdff2; white-space: nowrap; overflow: hidden; }
+  .row svg { width: 14px; height: 14px; color: #a79ad8; flex: none; }
+  .row span { overflow: hidden; text-overflow: ellipsis; }
+  .row.hot { border: 1px solid transparent;
+    background: linear-gradient(90deg, rgba(90, 46, 190, .85), rgba(150, 60, 230, .8)) padding-box,
+      linear-gradient(90deg, #8a5cff, #c94dff) border-box;
+    box-shadow: 0 0 12px rgba(150, 80, 255, .45); color: #fff; }
+  @media (max-width: 380px) {
+    .row { font-size: 10px; padding: 7px 8px; gap: 6px; }
+    .panel { padding: 8px; gap: 6px; }
+  }
+
+  /* ---------- слайд 4: карточка ---------- */
+  .tgcard { margin-top: 40px; border-radius: 22px; padding: 20px 18px; }
+  .tghead { display: flex; align-items: center; gap: 12px; }
+  .tgic { width: 38px; height: 38px; border-radius: 50%; flex: none;
+    background: linear-gradient(180deg, #33b0ff, #1491e0);
+    display: flex; align-items: center; justify-content: center; }
+  .tgic svg { width: 20px; height: 20px; color: #fff; }
+  .tgname { font-size: 16px; font-weight: 700; }
+  .when { margin-left: auto; font-size: 13px; color: #8d93a8; }
+  .tgtitle { margin-top: 14px; font-size: 19px; font-weight: 800; }
+  .tgsub { margin-top: 4px; font-size: 15px; color: #d6d9ec; }
+  .dl { margin-top: 18px; height: 52px; border-radius: 999px; display: flex; align-items: center;
+    justify-content: center; gap: 12px; font-size: 15.5px; font-weight: 700; }
+  .dl svg { width: 20px; height: 20px; }
+
+  /* ---------- слайд 5: чат ---------- */
+  .chat { margin-top: 30px; display: flex; flex-direction: column; gap: 12px; }
+  .msg { max-width: 82%; padding: 12px 16px; border-radius: 18px; font-size: 14.5px; line-height: 1.4;
+    background: rgba(22, 20, 48, .6); border: 1px solid var(--edge); }
+  .msg small { display: block; margin-top: 6px; text-align: right; font-size: 11px; color: #8d93a8; }
+  .msg.me { align-self: flex-end; border-radius: 18px 18px 6px 18px; }
+  .msg.ai { align-self: flex-start; margin-left: 52px; border-radius: 18px 18px 18px 6px; }
+  .av { position: absolute; width: 42px; height: 42px; border-radius: 50%; top: -2px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(24, 26, 52, .8); border: 1px solid var(--edge); }
+  .av svg { width: 22px; height: 22px; color: #b9c2e8; }
+  .wrap-me { position: relative; align-self: flex-end; }
+  .wrap-me .av { right: -50px; }
+  .wrap-ai { position: relative; align-self: flex-start; }
+  .wrap-ai .av { left: -50px; background: radial-gradient(circle at 30% 30%, #7a3dff, #3c1a86 70%);
+    font-size: 8px; font-weight: 800; color: #e6dcff; letter-spacing: .2px; }
+  .cta { margin-top: 30px; height: 58px; border-radius: 999px; display: flex; align-items: center;
+    justify-content: center; font-size: 17px; font-weight: 800; letter-spacing: .2px;
+    transition: transform .15s ease; }
+  .cta:active { transform: scale(.97); }
+
+  /* ---------- подсказка свайпа ---------- */
+  .hint { position: absolute; bottom: calc(26px + env(safe-area-inset-bottom)); left: 50%;
+    transform: translateX(-50%); z-index: 7; display: flex; align-items: center; gap: 10px;
+    padding: 10px 18px; border-radius: 999px; font-size: 13.5px; font-weight: 600; color: #d6d9ec;
+    background: rgba(18, 20, 42, .7); border: 1px solid var(--edge);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    transition: opacity .4s ease, transform .4s ease; pointer-events: none; }
+  .hint .hand { font-size: 18px; animation: wave 1.6s ease-in-out infinite; }
+  @keyframes wave { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(10px); } }
+  .hint.off { opacity: 0; transform: translateX(-50%) translateY(8px); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .b1, .b2, .b3, .spin, .dots span, .hint .hand { animation: none; }
+    .track { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="aurora"><div class="b1"></div><div class="b2"></div><div class="b3"></div></div>
+  <div class="shade"></div>
+
+  <div class="hdr">
+    <div class="counter"><b id="now">01</b> <span>/ 05</span></div>
+    <div class="bars">
+      <div class="bar"><div class="fill"></div></div>
+      <div class="bar"><div class="fill"></div></div>
+      <div class="bar"><div class="fill"></div></div>
+      <div class="bar"><div class="fill"></div></div>
+      <div class="bar"><div class="fill"></div></div>
+    </div>
+  </div>
+
+  <div class="track" id="track">
+
+    <!-- 01 -->
+    <section class="slide">
+      <h1 class="title rise">Тебе больше не нужно<br>знать <span class="g">названия плагинов</span></h1>
+      <p class="sub rise d1">Опиши, какой звук или инструмент тебе нужен. ИИ поймёт задачу,
+        подберёт подходящие варианты и выдаст файл на скачивание под твою OS.</p>
+      <div class="chips">
+        <div class="chip hot rise d2">
+          <svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="10" width="2.4" height="4" rx="1.2"/><rect x="6.4" y="7" width="2.4" height="10" rx="1.2"/><rect x="10.8" y="3.6" width="2.4" height="16.8" rx="1.2"/><rect x="15.2" y="7" width="2.4" height="10" rx="1.2"/><rect x="19.6" y="10" width="2.4" height="4" rx="1.2"/></svg>
+          Хочу жирный 808
+        </div>
+        <div class="chip rise d3">
+          <svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="10" width="2.4" height="4" rx="1.2"/><rect x="6.4" y="7" width="2.4" height="10" rx="1.2"/><rect x="10.8" y="3.6" width="2.4" height="16.8" rx="1.2"/><rect x="15.2" y="7" width="2.4" height="10" rx="1.2"/><rect x="19.6" y="10" width="2.4" height="4" rx="1.2"/></svg>
+          Звук как у Travis Scott
+        </div>
+        <div class="chip rise d4">
+          <svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="10" width="2.4" height="4" rx="1.2"/><rect x="6.4" y="7" width="2.4" height="10" rx="1.2"/><rect x="10.8" y="3.6" width="2.4" height="16.8" rx="1.2"/><rect x="15.2" y="7" width="2.4" height="10" rx="1.2"/><rect x="19.6" y="10" width="2.4" height="4" rx="1.2"/></svg>
+          Ищу аналоговый синтезатор
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 -->
+    <section class="slide">
+      <h1 class="title rise">Мы обучили ИИ на более<br><span class="g">100 000</span> материалов</h1>
+      <p class="sub rise d1">Синтезаторы, эффекты, сэмплы, пресеты, библиотеки и DAW.
+        Больше не нужно перебирать десятки каталогов. Начни с одного запроса.</p>
+      <div class="search neon2 rise d2">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
+        Подбери плагины для мастеринга
+      </div>
+      <div class="loader rise d3">
+        <div class="spin"></div>
+        <div class="vline"></div>
+        <div class="find">Ищем плагины<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
+      </div>
+    </section>
+
+    <!-- 03 -->
+    <section class="slide">
+      <h1 class="title rise">Твоя личная коллекция<br><span class="g">музыкального софта</span></h1>
+      <p class="sub rise d1">Сохраняй понравившиеся инструменты, VST AI распределит их по категориям
+        и подкатегориям. Возвращайся к находкам в любой момент.</p>
+      <div class="cols">
+        <div class="panel rise d2">
+          <div class="ph">🌟 Избранное</div>
+          <div class="row">
+            <svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="10" width="2.2" height="4" rx="1.1"/><rect x="6.2" y="7" width="2.2" height="10" rx="1.1"/><rect x="10.4" y="4" width="2.2" height="16" rx="1.1"/><rect x="14.6" y="7" width="2.2" height="10" rx="1.1"/><rect x="18.8" y="10" width="2.2" height="4" rx="1.1"/></svg>
+            <span>Синтезаторы (4)</span>
+          </div>
+          <div class="row">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 4v16M12 4v16M19 4v16"/><circle cx="5" cy="9" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="8" r="1.6" fill="currentColor" stroke="none"/></svg>
+            <span>Эффекты (8)</span>
+          </div>
+          <div class="row hot">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>
+            <span>Сэмплы (12)</span>
+          </div>
+          <div class="row">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 5a2 2 0 0 1 2-2h12v18H7a2 2 0 0 0-2 2V5z"/><path d="M7 3v14"/></svg>
+            <span>Библиотеки (3)</span>
+          </div>
+          <div class="row">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="1.7" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1.7" fill="currentColor" stroke="none"/></svg>
+            <span>Пресеты (6)</span>
+          </div>
+          <div class="row">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/></svg>
+            <span>DAW (2)</span>
+          </div>
+        </div>
+        <div class="panel rise d3">
+          <div class="ph hot">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>
+            Сэмплы
+          </div>
+          <div class="row">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="7"/><path d="M12 6V3M8 3h8M5.5 9.5C4 10.8 3 12 3 12M18.5 9.5C20 10.8 21 12 21 12"/></svg>
+            <span>Барабаны и перкуссия (4)</span>
+          </div>
+          <div class="row">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 4c-2 1.5-3.5 4.5-3.5 8A7 7 0 0 1 4 19"/><circle cx="14" cy="5.5" r="2.5"/></svg>
+            <span>Басы (3)</span>
+          </div>
+          <div class="row">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg>
+            <span>Вокал и акапеллы (2)</span>
+          </div>
+          <div class="row">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 12a4 4 0 1 1 4-4v8a4 4 0 1 0 4-4H4"/></svg>
+            <span>Лупы (5)</span>
+          </div>
+          <div class="row">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 6v7M10 6v7M13 6v7M16 6v7M7 13h3M13 13h3"/></svg>
+            <span>MIDI (2)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 -->
+    <section class="slide">
+      <h1 class="title rise">Новые версии любимых<br>плагинов <span class="g">без поисков</span></h1>
+      <p class="sub rise d1">Добавил понравившийся инструмент? VST AI сможет отслеживать появление
+        новых версий и присылать тебе файлы для скачивания прямо в личные сообщения.</p>
+      <div class="tgcard neon2 rise d2">
+        <div class="tghead">
+          <div class="tgic">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.7 3.3L2.9 10.6c-1 .4-1 1.5.1 1.8l4.6 1.5 1.8 5.5c.3.9 1 1 1.6.4l2.6-2.5 4.7 3.4c.8.6 1.6.2 1.8-.8l3-14.8c.2-1.1-.6-1.8-1.4-1.8zM8.7 13.6l9-6.9c.4-.3.8.2.5.5l-7.3 7.1-.3 3-1.9-3.7z"/></svg>
+          </div>
+          <div class="tgname">VST AI</div>
+          <div class="when">сейчас</div>
+        </div>
+        <div class="tgtitle">Доступна новая версия!</div>
+        <div class="tgsub">Serum 3 v1.1.0</div>
+        <div class="dl neon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M6.5 9.5L12 15l5.5-5.5M4 19h16"/></svg>
+          Скачать обновление
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 -->
+    <section class="slide">
+      <h1 class="title rise">Не получается<br><span class="g">установить плагин?</span></h1>
+      <p class="sub rise d1">Просто напиши нам. Наша команда технической поддержки поможет
+        разобраться с проблемой.</p>
+      <div class="chat">
+        <div class="wrap-me rise d2">
+          <div class="av">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1.2-3.2 4-5 7-5s5.8 1.8 7 5"/></svg>
+          </div>
+          <div class="msg me">Не запускается плагин, поможете?<small>12:34 ✔✔</small></div>
+        </div>
+        <div class="wrap-ai rise d3">
+          <div class="av">VST AI</div>
+          <div class="msg ai">Конечно! Давайте разберёмся. Уточните, какая ошибка отображается?<small>12:36</small></div>
+        </div>
+      </div>
+      <div class="cta neon rise d4" id="cta">Начать поиск плагинов</div>
+    </section>
+
+  </div>
+
+  <div class="hint" id="hint"><span class="hand">👉</span> Свайпай, чтобы листать</div>
+</div>
+
+<script>
+(function () {
+  var tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+
+  var track = document.getElementById('track');
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var bars = Array.prototype.slice.call(document.querySelectorAll('.bar'));
+  var fills = Array.prototype.slice.call(document.querySelectorAll('.bar .fill'));
+  var now = document.getElementById('now');
+  var hint = document.getElementById('hint');
+  var N = slides.length, i = 0, W = window.innerWidth;
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+  function setBars() {
+    fills.forEach(function (f, k) {
+      if (k < i) { f.style.transition = 'none'; f.style.width = '100%'; }
+      else if (k === i) { f.style.transition = 'width .7s cubic-bezier(.2,.8,.2,1)'; f.style.width = '100%'; }
+      else { f.style.transition = 'none'; f.style.width = '0%'; }
+    });
+    bars.forEach(function (b, k) { b.classList.toggle('on', k === i); });
+    now.textContent = pad(i + 1);
+    slides.forEach(function (s, k) { s.classList.toggle('active', k === i); });
+  }
+
+  function setPos(instant) {
+    if (instant) track.style.transition = 'none';
+    track.style.transform = 'translate3d(' + (-i * W) + 'px,0,0)';
+    if (instant) { void track.offsetHeight; track.style.transition = ''; }
+  }
+
+  function go(n) {
+    i = Math.max(0, Math.min(N - 1, n));
+    setPos();
+    setBars();
+    if (i > 0) hint.classList.add('off');
+    if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.selectionChanged(); } catch (e) {} }
+  }
+
+  bars.forEach(function (b, k) {
+    b.addEventListener('click', function () { go(k); });
+  });
+
+  var sx = 0, sy = 0, dx = 0, horiz = false, t0 = 0;
+
+  track.addEventListener('pointerdown', function (e) {
+    sx = e.clientX; sy = e.clientY; dx = 0; horiz = false; t0 = Date.now();
+  });
+
+  track.addEventListener('pointermove', function (e) {
+    if (!sx && !sy) return;
+    var mx = e.clientX - sx, my = e.clientY - sy;
+    if (!horiz) {
+      if (Math.abs(mx) > 12 && Math.abs(mx) > Math.abs(my) * 1.4) {
+        horiz = true;
+        track.style.transition = 'none';
+        try { track.setPointerCapture(e.pointerId); } catch (err) {}
+      } else return;
+    }
+    dx = mx;
+    if ((i === 0 && dx > 0) || (i === N - 1 && dx < 0)) dx *= 0.35;
+    track.style.transform = 'translate3d(' + (-i * W + dx) + 'px,0,0)';
+    e.preventDefault();
+  }, { passive: false });
+
+  function release() {
+    if (horiz) {
+      track.style.transition = '';
+      var fast = Date.now() - t0 < 260 && Math.abs(dx) > 26;
+      if (dx < -W * 0.2 || (fast && dx < -18)) go(i + 1);
+      else if (dx > W * 0.2 || (fast && dx > 18)) go(i - 1);
+      else { setPos(); setBars(); }
+      hint.classList.add('off');
+    }
+    sx = 0; sy = 0; dx = 0; horiz = false;
+  }
+  track.addEventListener('pointerup', release);
+  track.addEventListener('pointercancel', release);
+  track.addEventListener('dragstart', function (e) { e.preventDefault(); });
+
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight') go(i + 1);
+    if (e.key === 'ArrowLeft') go(i - 1);
+  });
+
+  var wl = 0;
+  window.addEventListener('wheel', function (e) {
+    var t = Date.now();
+    if (t - wl < 500 || Math.abs(e.deltaX) < 30) return;
+    wl = t;
+    go(i + (e.deltaX > 0 ? 1 : -1));
+  }, { passive: true });
+
+  window.addEventListener('resize', function () {
+    W = window.innerWidth;
+    setPos(true);
+  });
+
+  document.getElementById('cta').addEventListener('click', function () {
+    if (!tg) { go(N - 1); return; }
+    try { tg.sendData(JSON.stringify({ action: 'onboarding_done' })); } catch (e) {}
+    setTimeout(function () { try { tg.close(); } catch (e) {} }, 350);
+  });
+
+  setBars();
+  setPos(true);
+})();
+</script>
+</body>
+</html>
